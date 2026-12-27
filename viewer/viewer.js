@@ -7,7 +7,6 @@ const VIEWS = {
   brain: { elevation: 0.5, turn: -0.62, distance: 450 },
 };
 const PARTS = [
-  { id: "both", label: "Both parts" },
   { id: "cap", label: "Cap" },
   { id: "base", label: "Base" },
 ];
@@ -529,12 +528,14 @@ function connectControls(viewer) {
     const button = page.parts.querySelector(`[data-part="${id}"]`);
     button.textContent = label;
     button.disabled = false;
-    button.addEventListener("click", () => choosePart(id));
+    button.addEventListener("click", () => togglePart(id));
     return button;
   });
 
   const update = () => {
-    partButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.part === part)));
+    partButtons.forEach((button) => {
+      button.setAttribute("aria-pressed", String(part === "both" || part === button.dataset.part));
+    });
     page.liftLabel.textContent = SLIDER_LABELS[part];
     page.lift.value = part === "both" ? lift : brainGap;
     page.lift.disabled = part === "brain" || (part !== "both" && brain !== "shown");
@@ -563,14 +564,26 @@ function connectControls(viewer) {
     update();
   };
 
-  const choosePart = (id) => {
-    // Choosing the cap or base again hides it, leaving only the brain.
-    if (id === "both" || id !== part) {
+  // A closed skull would hide the brain.
+  const openSkull = () => {
+    if (lift !== 0) return;
+    lift = BRAIN_LIFT;
+    viewer.lift(lift);
+  };
+
+  const togglePart = (id) => {
+    if (part === id) {
+      // Never leave the view empty: with the cap and base both off, the brain is on.
+      showPart("brain");
+      if (brain === "hidden" || brain === "failed") showBrain();
+    } else if (part === "both") {
+      showPart(id === "cap" ? "base" : "cap");
+    } else if (part === "brain") {
       showPart(id);
-      return;
+    } else {
+      if (brain === "shown" || brain === "loading") openSkull();
+      showPart("both");
     }
-    showPart("brain");
-    if (brain === "hidden" || brain === "failed") showBrain();
   };
 
   page.brain.addEventListener("click", () => {
@@ -582,11 +595,7 @@ function connectControls(viewer) {
       update();
       return;
     }
-    // A closed skull would hide the brain.
-    if (part === "both" && lift === 0) {
-      lift = BRAIN_LIFT;
-      viewer.lift(lift);
-    }
+    if (part === "both") openSkull();
     showBrain();
   });
 

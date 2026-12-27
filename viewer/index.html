@@ -41,16 +41,15 @@
       </div>
       <div class="controls">
         <div id="parts" class="buttons" role="group" aria-label="Parts shown">
-          <button type="button" data-part="both" aria-pressed="true" disabled>Both parts</button>
-          <button type="button" data-part="cap" aria-pressed="false" disabled>Cap</button>
-          <button type="button" data-part="base" aria-pressed="false" disabled>Base</button>
+          <button type="button" data-part="cap" aria-pressed="true" disabled>Cap</button>
+          <button type="button" data-part="base" aria-pressed="true" disabled>Base</button>
+          <button id="brain" type="button" aria-pressed="false" disabled>Brain</button>
         </div>
         <label class="lift">
           <span id="lift-label">Lift cap</span>
           <input id="lift" type="range" min="0" max="100" value="0" disabled />
         </label>
         <div class="buttons">
-          <button id="brain" type="button" aria-pressed="false" disabled>Brain</button>
           <button id="spin" type="button" aria-pressed="false" disabled>Spin</button>
           <button id="reset" type="button" disabled>Reset view</button>
         </div>

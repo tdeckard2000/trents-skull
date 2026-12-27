@@ -335,8 +335,8 @@ function createViewer(holder, capData, baseData) {
     cap.position.y = part === "both" ? liftAmount * 0.9 : 0;
     controls.target.y = middle();
     if (!brain) return;
-    // With both parts showing, the brain stays halfway between them.
-    if (part === "both") brain.position.y = liftAmount * 0.45;
+    // With both parts showing, this looks centered in the gap between them.
+    if (part === "both") brain.position.y = liftAmount * 0.25;
     else brain.position.y = brainGap * (part === "base" ? 0.9 : part === "cap" ? -0.9 : 0);
   };
   const reset = () => {

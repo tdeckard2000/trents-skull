@@ -1,5 +1,8 @@
+html,
 body {
+  background: #232528;
   margin: 0;
+  overscroll-behavior: none;
 }
 
 .page {
@@ -16,6 +19,7 @@ body {
   line-height: 1.5;
   overflow: hidden;
   position: fixed;
+  touch-action: none;
 }
 
 .page * {

@@ -20,9 +20,19 @@ All files are in millimetres at life size (149 × 189 × 151 mm assembled).
 
 The cap and base have four matching 2.1 mm holes for alignment pins. The scan stops below the nose, so there is no lower jaw. Small air pockets were filled and very thin bone was thickened to make it easier to print, so this is not a medical model.
 
+## 3D viewer
+
+The [viewer](viewer) folder has everything needed to run the 3D page on its own: the page, its code and the two skull models. It needs no build step, but it does need an internet connection, since three.js and the font load from the web. To run it, start a small web server:
+
+```
+python -m http.server 8000 --directory viewer
+```
+
+Then open http://localhost:8000.
+
 ## Scripts
 
-The [scripts](scripts) folder has the Python code that turned the scan into the print files. The scan itself is not included. The code is tuned to this one scan, so it won't work on another without changes.
+The [scripts](scripts) folder has the Python code that turned the scan into the print files and the viewer models. The scan itself is not included. The code is tuned to this one scan, so it won't work on another without changes.
 
 ```
 pip install -r requirements.txt
@@ -33,4 +43,5 @@ python scripts/vox.py scripts          # prepare it for cleanup
 python scripts/air.py path/to/scan     # find the air spaces
 python scripts/clean.py scripts        # clean up for printing and split in two
 python scripts/export.py print         # save the STL files
+python scripts/viewer.py scripts viewer/models   # save the models for the 3D viewer
 ```

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Trent's Big Head</title>
+    <meta name="description" content="An interactive, life-size 3D model of Trent's skull." />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="header">
+        <h1>Trent's Big Head</h1>
+        <p>
+          Life size: 149 × 189 × 151 mm. Drag to turn, scroll or pinch to zoom.
+          <span class="eggHint">
+            <span class="keyboardOnly">Space: egg</span>
+            <span class="touchOnly">Double tap: egg</span>
+          </span>
+        </p>
+      </header>
+      <div id="viewer" class="viewer">
+        <div id="message" class="message" role="status">Loading the model…</div>
+      </div>
+      <div class="controls">
+        <div id="parts" class="buttons" role="group" aria-label="Parts shown">
+          <button type="button" data-part="both" aria-pressed="true" disabled>Both parts</button>
+          <button type="button" data-part="cap" aria-pressed="false" disabled>Cap</button>
+          <button type="button" data-part="base" aria-pressed="false" disabled>Base</button>
+        </div>
+        <label class="lift">
+          Lift cap
+          <input id="lift" type="range" min="0" max="100" value="0" disabled />
+        </label>
+        <div class="buttons">
+          <button id="spin" type="button" aria-pressed="false" disabled>Spin</button>
+          <button id="reset" type="button" disabled>Reset view</button>
+        </div>
+      </div>
+    </div>
+    <script src="viewer.js"></script>
+  </body>
+</html>

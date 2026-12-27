@@ -564,7 +564,6 @@ function connectControls(viewer) {
     update();
   };
 
-  // A closed skull would hide the brain.
   const openSkull = () => {
     if (lift !== 0) return;
     lift = BRAIN_LIFT;
@@ -573,7 +572,6 @@ function connectControls(viewer) {
 
   const togglePart = (id) => {
     if (part === id) {
-      // Never leave the view empty: with the cap and base both off, the brain is on.
       showPart("brain");
       if (brain === "hidden" || brain === "failed") showBrain();
     } else if (part === "both") {

@@ -4,12 +4,19 @@ const VIEWS = {
   both: { elevation: -0.46, turn: -0.35, distance: 470 },
   cap: { elevation: -0.45, turn: -0.62, distance: 380 },
   base: { elevation: 0.85, turn: -0.62, distance: 380 },
+  brain: { elevation: 0.5, turn: -0.62, distance: 450 },
 };
 const PARTS = [
-  { id: "both", label: "Both parts", slider: "Lift cap" },
-  { id: "cap", label: "Cap", slider: "Lower brain" },
-  { id: "base", label: "Base", slider: "Lift brain" },
+  { id: "both", label: "Both parts" },
+  { id: "cap", label: "Cap" },
+  { id: "base", label: "Base" },
 ];
+const SLIDER_LABELS = {
+  both: "Lift cap",
+  cap: "Lower brain",
+  base: "Lift brain",
+  brain: "Lift brain",
+};
 
 // three.js r128, pinned by hash so a changed file is refused. Order matters.
 const LIBRARIES = [
@@ -313,18 +320,20 @@ function createViewer(holder, capData, baseData) {
   let liftAmount = START_LIFT;
 
   let brainGap = 0;
+  let brainOnly = false;
 
   // The brain reaches well past a single part, so those views need more room.
-  const withBrain = () => part !== "both" && Boolean(brain?.visible);
+  const withBrain = () => (part === "cap" || part === "base") && Boolean(brain?.visible);
   const middle = () => {
     if (part === "both") return liftAmount * 0.45;
+    if (part === "brain") return 2;
     if (part === "cap") return withBrain() ? 8 - brainGap * 0.45 : 26;
     return withBrain() ? -5 + brainGap * 0.45 : -49;
   };
   const viewDistance = () => VIEWS[part].distance + (withBrain() ? (part === "base" ? 130 : 70) : 0);
   const applyLift = () => {
     cap.position.y = part === "both" ? liftAmount * 0.9 : 0;
-    if (brain) brain.position.y = part === "both" ? 0 : brainGap * (part === "base" ? 0.9 : -0.9);
+    if (brain) brain.position.y = brainGap * (part === "base" ? 0.9 : part === "cap" ? -0.9 : 0);
     controls.target.y = middle();
   };
   const reset = () => {
@@ -339,12 +348,28 @@ function createViewer(holder, capData, baseData) {
     );
     controls.update();
   };
-  const show = (next) => {
+  const setPart = (next) => {
     part = next;
-    cap.visible = part !== "base";
-    base.visible = part !== "cap";
+    cap.visible = part === "both" || part === "cap";
+    base.visible = part === "both" || part === "base";
     applyLift();
-    reset();
+  };
+  // Make a change without losing the angle or zoom the visitor chose.
+  const keepAngle = (change) => {
+    const offset = camera.position.clone().sub(controls.target);
+    const oldDistance = viewDistance();
+    change();
+    camera.position.copy(controls.target).addScaledVector(offset, viewDistance() / oldDistance);
+  };
+  const show = (next) => {
+    brainOnly = next === "brain";
+    if (!brainOnly) {
+      setPart(next);
+      reset();
+    } else if (brain?.visible) {
+      keepAngle(() => setPart("brain"));
+    }
+    // Otherwise the skull stays until the brain has loaded, so the view is never empty.
   };
 
   canvas.addEventListener("keydown", (event) => {
@@ -427,12 +452,16 @@ function createViewer(holder, capData, baseData) {
 
   return {
     show,
+    shownPart: () => part,
     lift: (amount) => { liftAmount = amount; applyLift(); },
     separateBrain: (amount) => { brainGap = amount; applyLift(); },
     spin: (on) => { controls.autoRotate = on; },
     showBrain: async (on) => {
       if (on && !brain) {
-        const data = await loadModel("brain");
+        const data = await loadModel("brain").catch((error) => {
+          brainOnly = false;
+          throw error;
+        });
         if (disposed) return;
         brain = new THREE.Mesh(buildGeometry(THREE, data), brainMaterial);
         brain.visible = false;
@@ -440,12 +469,10 @@ function createViewer(holder, capData, baseData) {
         eggs.landOn(brain);
       }
       if (!brain || brain.visible === on) return;
-      const offset = camera.position.clone().sub(controls.target);
-      const oldDistance = viewDistance();
-      brain.visible = on;
-      // Make room without losing the angle or zoom the visitor chose.
-      applyLift();
-      camera.position.copy(controls.target).addScaledVector(offset, viewDistance() / oldDistance);
+      keepAngle(() => {
+        brain.visible = on;
+        setPart(on && brainOnly ? "brain" : part);
+      });
     },
     reset,
     dispose: () => {
@@ -498,54 +525,72 @@ window.addEventListener("keydown", (event) => { if (event.key === "Escape") show
 
 function connectControls(viewer) {
   let part = "both";
-  let brainShown = false;
+  let brain = "hidden";
   let lift = START_LIFT;
   let brainGap = 0;
-  const updateSlider = () => {
-    page.liftLabel.textContent = PARTS.find(({ id }) => id === part).slider;
-    page.lift.value = part === "both" ? lift : brainGap;
-    page.lift.disabled = part !== "both" && !brainShown;
-  };
 
   const partButtons = PARTS.map(({ id, label }) => {
     const button = page.parts.querySelector(`[data-part="${id}"]`);
     button.textContent = label;
     button.disabled = false;
-    button.addEventListener("click", () => {
-      partButtons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
-      part = id;
-      updateSlider();
-      viewer.show(id);
-    });
+    button.addEventListener("click", () => choosePart(id));
     return button;
   });
 
-  page.brain.addEventListener("click", async () => {
-    if (brainShown) {
+  const update = () => {
+    partButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.part === part)));
+    page.liftLabel.textContent = SLIDER_LABELS[part];
+    page.lift.value = part === "both" ? lift : brainGap;
+    page.lift.disabled = part === "brain" || (part !== "both" && brain !== "shown");
+    page.brain.textContent = BRAIN_LABELS[brain];
+    page.brain.disabled = brain === "loading";
+  };
+
+  const showPart = (id) => {
+    part = id;
+    viewer.show(id);
+    update();
+  };
+
+  const showBrain = async () => {
+    brain = "loading";
+    update();
+    try {
+      await viewer.showBrain(true);
+      brain = "shown";
+    } catch (error) {
+      console.error(error);
+      brain = "failed";
+      part = viewer.shownPart();
+    }
+    update();
+  };
+
+  const choosePart = (id) => {
+    // Choosing the cap or base again hides it, leaving only the brain.
+    if (id === "both" || id !== part) {
+      showPart(id);
+      return;
+    }
+    showPart("brain");
+    if (brain === "hidden" || brain === "failed") showBrain();
+  };
+
+  page.brain.addEventListener("click", () => {
+    if (brain === "shown") {
+      // Never leave the view empty.
+      if (part === "brain") showPart("both");
       viewer.showBrain(false);
-      brainShown = false;
-      page.brain.textContent = BRAIN_LABELS.hidden;
-      updateSlider();
+      brain = "hidden";
+      update();
       return;
     }
     // A closed skull would hide the brain.
     if (part === "both" && lift === 0) {
       lift = BRAIN_LIFT;
       viewer.lift(lift);
-      updateSlider();
     }
-    page.brain.disabled = true;
-    page.brain.textContent = BRAIN_LABELS.loading;
-    try {
-      await viewer.showBrain(true);
-      brainShown = true;
-      page.brain.textContent = BRAIN_LABELS.shown;
-    } catch (error) {
-      console.error(error);
-      page.brain.textContent = BRAIN_LABELS.failed;
-    }
-    page.brain.disabled = false;
-    updateSlider();
+    showBrain();
   });
 
   let spinning = false;
@@ -561,8 +606,8 @@ function connectControls(viewer) {
   });
   page.reset.addEventListener("click", () => viewer.reset());
 
-  updateSlider();
-  page.brain.disabled = page.spin.disabled = page.reset.disabled = false;
+  update();
+  page.spin.disabled = page.reset.disabled = false;
 }
 
 Promise.all([loadModel("cap"), loadModel("base"), loadLibraries()])

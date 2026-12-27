@@ -17,12 +17,13 @@ All files are in millimetres at life size (149 × 189 × 151 mm assembled).
 | [skull_print_part1_cap.stl](print/skull_print_part1_cap.stl) | Top of the skull |
 | [skull_print_part2_base.stl](print/skull_print_part2_base.stl) | Bottom of the skull, open so you can see inside |
 | [skull_print_onepiece.stl](print/skull_print_onepiece.stl) | The whole skull in one piece |
+| [brain_smooth.stl](print/brain_smooth.stl) | My brain, from the same scan |
 
 The cap and base have four matching 2.1 mm holes for alignment pins. The scan stops below the nose, so there is no lower jaw. Small air pockets were filled and very thin bone was thickened to make it easier to print, so this is not a medical model.
 
 ## 3D viewer
 
-The [viewer](viewer) folder has everything needed to run the 3D page on its own: the page, its code and the two skull models. It needs no build step, but it does need an internet connection, since three.js and the font load from the web. To run it, start a small web server:
+The [viewer](viewer) folder has everything needed to run the 3D page on its own: the page, its code, the two skull models and the brain. It needs no build step, but it does need an internet connection, since three.js and the font load from the web. To run it, start a small web server:
 
 ```
 python -m http.server 8000 --directory viewer
@@ -43,5 +44,6 @@ python scripts/vox.py scripts          # prepare it for cleanup
 python scripts/air.py path/to/scan     # find the air spaces
 python scripts/clean.py scripts        # clean up for printing and split in two
 python scripts/export.py print         # save the STL files
-python scripts/viewer.py scripts viewer/models   # save the models for the 3D viewer
+python scripts/viewer.py scripts viewer/models   # save the skull models for the 3D viewer
+python scripts/brain.py scripts print/brain_smooth.stl viewer/models   # save the brain model for the 3D viewer
 ```

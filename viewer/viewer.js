@@ -1,4 +1,5 @@
 const START_LIFT = 0;
+const BRAIN_LIFT = 100;
 const VIEWS = {
   both: { elevation: -0.46, turn: -0.35, distance: 470 },
   cap: { elevation: -0.45, turn: -0.62, distance: 380 },
@@ -135,8 +136,8 @@ function heightAt({ heights }, x, z) {
   return heights[row * GRID + column];
 }
 
-function createEggs(THREE, scene, parts) {
-  const surfaces = parts.map((mesh) => ({ mesh, map: buildHeightMap(mesh.geometry) }));
+function createEggs(THREE, scene) {
+  const surfaces = [];
   const eggs = [];
   const up = new THREE.Vector3(0, 1, 0);
 
@@ -228,6 +229,7 @@ function createEggs(THREE, scene, parts) {
   };
 
   return {
+    landOn: (mesh) => { surfaces.push({ mesh, map: buildHeightMap(mesh.geometry) }); },
     drop: () => {
       if (eggs.length >= MAX_EGGS) remove(0);
       const material = new THREE.MeshStandardMaterial({
@@ -302,10 +304,18 @@ function createViewer(holder, capData, baseData) {
   const base = new THREE.Mesh(buildGeometry(THREE, baseData), material);
   scene.add(cap, base);
 
+  const brainMaterial = material.clone();
+  brainMaterial.color = new THREE.Color(0xd3b1ae).convertSRGBToLinear();
+  let brain = null;
+  let disposed = false;
+
   let part = "both";
   let liftAmount = START_LIFT;
 
-  const middle = () => (part === "cap" ? 26 : part === "base" ? -49 : liftAmount * 0.45);
+  // The brain stands well above the base, so that view needs more room.
+  const tallBase = () => part === "base" && Boolean(brain?.visible);
+  const middle = () => (part === "cap" ? 26 : part === "base" ? (tallBase() ? -5 : -49) : liftAmount * 0.45);
+  const viewDistance = () => VIEWS[part].distance + (tallBase() ? 70 : 0);
   const applyLift = () => {
     cap.position.y = part === "both" ? liftAmount * 0.9 : 0;
     controls.target.y = middle();
@@ -313,7 +323,7 @@ function createViewer(holder, capData, baseData) {
   const reset = () => {
     const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
     const { elevation, turn } = VIEWS[part];
-    const distance = VIEWS[part].distance * Math.max(1, 1.05 / aspect);
+    const distance = viewDistance() * Math.max(1, 1.05 / aspect);
     controls.target.set(0, middle(), 0);
     camera.position.set(
       distance * Math.cos(elevation) * Math.sin(turn),
@@ -346,7 +356,9 @@ function createViewer(holder, capData, baseData) {
   });
 
   // Easter egg: the space bar, or a double tap on a touch screen, drops an egg.
-  const eggs = createEggs(THREE, scene, [cap, base]);
+  const eggs = createEggs(THREE, scene);
+  eggs.landOn(cap);
+  eggs.landOn(base);
   let tabbing = false;
   const onPointer = () => { tabbing = false; };
   const onSpace = (event) => {
@@ -410,8 +422,26 @@ function createViewer(holder, capData, baseData) {
     show,
     lift: (amount) => { liftAmount = amount; applyLift(); },
     spin: (on) => { controls.autoRotate = on; },
+    showBrain: async (on) => {
+      if (on && !brain) {
+        const data = await loadModel("brain");
+        if (disposed) return;
+        brain = new THREE.Mesh(buildGeometry(THREE, data), brainMaterial);
+        brain.visible = false;
+        scene.add(brain);
+        eggs.landOn(brain);
+      }
+      if (!brain || brain.visible === on) return;
+      const offset = camera.position.clone().sub(controls.target);
+      const oldDistance = viewDistance();
+      brain.visible = on;
+      // Make room without losing the angle or zoom the visitor chose.
+      controls.target.y = middle();
+      camera.position.copy(controls.target).addScaledVector(offset, viewDistance() / oldDistance);
+    },
     reset,
     dispose: () => {
+      disposed = true;
       renderer.setAnimationLoop(null);
       observer.disconnect();
       window.removeEventListener("keydown", onSpace);
@@ -421,33 +451,81 @@ function createViewer(holder, capData, baseData) {
       controls.dispose();
       cap.geometry.dispose();
       base.geometry.dispose();
+      brain?.geometry.dispose();
       material.dispose();
+      brainMaterial.dispose();
       renderer.dispose();
       canvas.remove();
     },
   };
 }
 
+const BRAIN_LABELS = {
+  hidden: "Show brain",
+  loading: "Loading…",
+  shown: "Hide brain",
+  failed: "Retry brain",
+};
+
 const page = {
   viewer: document.getElementById("viewer"),
   message: document.getElementById("message"),
   parts: document.getElementById("parts"),
   lift: document.getElementById("lift"),
+  brain: document.getElementById("brain"),
   spin: document.getElementById("spin"),
   reset: document.getElementById("reset"),
+  infoButton: document.getElementById("info-button"),
+  info: document.getElementById("info"),
 };
 
+function showInfo(open) {
+  page.info.hidden = !open;
+  page.infoButton.setAttribute("aria-expanded", String(open));
+}
+
+page.infoButton.addEventListener("click", () => showInfo(page.info.hidden));
+window.addEventListener("keydown", (event) => { if (event.key === "Escape") showInfo(false); });
+
 function connectControls(viewer) {
+  let part = "both";
   const partButtons = PARTS.map(({ id, label }) => {
     const button = page.parts.querySelector(`[data-part="${id}"]`);
     button.textContent = label;
     button.disabled = false;
     button.addEventListener("click", () => {
       partButtons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+      part = id;
       page.lift.disabled = id !== "both";
       viewer.show(id);
     });
     return button;
+  });
+
+  let brainShown = false;
+  page.brain.addEventListener("click", async () => {
+    if (brainShown) {
+      viewer.showBrain(false);
+      brainShown = false;
+      page.brain.textContent = BRAIN_LABELS.hidden;
+      return;
+    }
+    // A closed skull would hide the brain.
+    if (part === "both" && Number(page.lift.value) === 0) {
+      page.lift.value = BRAIN_LIFT;
+      viewer.lift(BRAIN_LIFT);
+    }
+    page.brain.disabled = true;
+    page.brain.textContent = BRAIN_LABELS.loading;
+    try {
+      await viewer.showBrain(true);
+      brainShown = true;
+      page.brain.textContent = BRAIN_LABELS.shown;
+    } catch (error) {
+      console.error(error);
+      page.brain.textContent = BRAIN_LABELS.failed;
+    }
+    page.brain.disabled = false;
   });
 
   let spinning = false;
@@ -460,7 +538,7 @@ function connectControls(viewer) {
   page.reset.addEventListener("click", () => viewer.reset());
 
   page.lift.value = START_LIFT;
-  page.lift.disabled = page.spin.disabled = page.reset.disabled = false;
+  page.lift.disabled = page.brain.disabled = page.spin.disabled = page.reset.disabled = false;
 }
 
 Promise.all([loadModel("cap"), loadModel("base"), loadLibraries()])

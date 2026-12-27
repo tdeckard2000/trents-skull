@@ -333,8 +333,11 @@ function createViewer(holder, capData, baseData) {
   const viewDistance = () => VIEWS[part].distance + (withBrain() ? (part === "base" ? 130 : 70) : 0);
   const applyLift = () => {
     cap.position.y = part === "both" ? liftAmount * 0.9 : 0;
-    if (brain) brain.position.y = brainGap * (part === "base" ? 0.9 : part === "cap" ? -0.9 : 0);
     controls.target.y = middle();
+    if (!brain) return;
+    // With both parts showing, the brain stays halfway between them.
+    if (part === "both") brain.position.y = liftAmount * 0.45;
+    else brain.position.y = brainGap * (part === "base" ? 0.9 : part === "cap" ? -0.9 : 0);
   };
   const reset = () => {
     const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
@@ -495,13 +498,6 @@ function createViewer(holder, capData, baseData) {
   };
 }
 
-const BRAIN_LABELS = {
-  hidden: "Show brain",
-  loading: "Loading…",
-  shown: "Hide brain",
-  failed: "Retry brain",
-};
-
 const page = {
   viewer: document.getElementById("viewer"),
   message: document.getElementById("message"),
@@ -542,7 +538,8 @@ function connectControls(viewer) {
     page.liftLabel.textContent = SLIDER_LABELS[part];
     page.lift.value = part === "both" ? lift : brainGap;
     page.lift.disabled = part === "brain" || (part !== "both" && brain !== "shown");
-    page.brain.textContent = BRAIN_LABELS[brain];
+    page.brain.textContent = brain === "failed" ? "Retry brain" : "Brain";
+    page.brain.setAttribute("aria-pressed", String(brain === "shown"));
     page.brain.disabled = brain === "loading";
   };
 

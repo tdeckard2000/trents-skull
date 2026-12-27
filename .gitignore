@@ -1,0 +1,10 @@
+# never commit scan data or working files
+*.dcm
+DICOM*
+raw/
+*.zip
+*.npz
+*.npy
+*.ply
+__pycache__/
+/*.png
